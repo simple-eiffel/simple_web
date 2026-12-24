@@ -48,6 +48,7 @@ feature {NONE} -- Initialization
 				check_true ("streamed head and both chunks arrive", l_body.has_substring ("text/event-stream")
 					and l_body.has_substring (": stream-preamble") and l_body.has_substring ("data: {%"n%":1}"))
 				check_hyphenated_headers
+				check_body_in_pieces
 				check_loopback_server
 				l_started := seconds_of_day
 				two_slow_requests
@@ -229,6 +230,47 @@ feature {NONE} -- HTTP over a socket
 			check_true ("Content-Length reaches `header'", l_body.has_substring ("clen=[0]"))
 			check_true ("the content_type accessor agrees", l_body.has_substring ("ctype_accessor=[text/plain]"))
 			check_true ("the meta name is the one CGI spells", l_body.has_substring ("meta=[HTTP_X_FILE_NAME]"))
+		end
+
+	check_body_in_pieces
+			-- A body that arrives in pieces, with pauses between, is read whole (until 0.6.1
+			-- only the first piece was); a client that hangs up halfway does not stop the server.
+		do
+			check_true ("a body in three pieces is read whole", post_in_pieces (90_002, 90_002).has_substring ("got=[90002ab]"))
+			hang_up_halfway
+			check_true ("a body in pieces is read whole after a client hung up", post_in_pieces (90_002, 90_002).has_substring ("got=[90002ab]"))
+		end
+
+	hang_up_halfway
+			-- Promise a body, send a little of it, and close.
+		do
+			if attached connected_socket as l_socket then
+				l_socket.put_string ("POST /length HTTP/1.0%R%NHost: 127.0.0.1%R%NConnection: close%R%NContent-Length: 50000%R%N%R%Nabc")
+				l_socket.close
+			end
+		end
+
+	post_in_pieces (a_count, a_promised: INTEGER): STRING_8
+			-- The raw response to `a_count' bytes, 'a' to 'b', sent in three pieces after promising `a_promised'.
+		local
+			l_env: EXECUTION_ENVIRONMENT
+			i: INTEGER
+		do
+			if attached connected_socket as l_socket then
+				create l_env
+				l_socket.put_string ("POST /length HTTP/1.0%R%NHost: 127.0.0.1%R%NConnection: close%R%NContent-Type: application/octet-stream%R%NContent-Length: " + a_promised.out + "%R%N%R%Na")
+				from i := 1 until i > 2 loop
+					l_env.sleep (200_000_000)
+					l_socket.put_string (create {STRING_8}.make_filled ('x', (a_count - 2) // 2))
+					i := i + 1
+				end
+				l_env.sleep (200_000_000)
+				l_socket.put_string ("b")
+				Result := read_all (l_socket)
+				l_socket.close
+			else
+				Result := "(no connection)"
+			end
 		end
 
 	read_all (a_socket: NETWORK_STREAM_SOCKET): STRING_8
