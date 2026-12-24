@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-24
+
+### Fixed
+- `SIMPLE_WEB_SERVER_REQUEST.body` returned only the first piece of a body that arrived in several (any long
+  body over a slow connection). It now reads on until `content_length` is reached or the client stops.
+
 ## [0.6.0] - 2026-11-22
 
 ### Security

@@ -285,9 +285,13 @@ feature -- Headers
 feature -- Body
 
 	body: STRING_8
-			-- Request body as string (cached after first read).
+			-- Request body as string (cached after first read): all that `content_length'
+			-- promises, however many pieces it arrives in, or less if the client stops early.
+			-- (One read answers with what is there already, so a body of more than one packet
+			-- used to come back cut short.)
 		local
 			l_length: INTEGER
+			l_is_over: BOOLEAN
 		do
 			if attached cached_body as al_l_cached then
 				Result := al_l_cached
@@ -296,11 +300,11 @@ feature -- Body
 				cached_body := Result
 			elseif attached wsf_request as al_l_request then
 				l_length := content_length.to_integer_32.max (0)
-				if l_length > 0 and then not al_l_request.input.end_of_input then
-					al_l_request.input.read_string (l_length)
-					Result := al_l_request.input.last_string
-				else
-					create Result.make_empty
+				create Result.make_empty
+				from until l_is_over or Result.count >= l_length or else al_l_request.input.end_of_input loop
+					al_l_request.input.read_string (l_length - Result.count)
+					l_is_over := al_l_request.input.last_string.is_empty
+					Result.append (al_l_request.input.last_string)
 				end
 				cached_body := Result
 			else

@@ -28,9 +28,20 @@ feature {NONE} -- Setup
 			routes.on_get ("/peer", agent peer)
 			routes.on_get ("/stream", agent stream)
 			routes.on_get ("/headers", agent headers)
+			routes.on_post ("/length", agent length)
 		end
 
 feature {NONE} -- Handlers
+
+	length (a_request: SIMPLE_WEB_SERVER_REQUEST; a_response: SIMPLE_WEB_SERVER_RESPONSE)
+			-- How much of the body arrived, and its ends.
+		do
+			if a_request.body.is_empty then
+				a_response.send_text ("nothing")
+			else
+				a_response.send_text ("got=[" + a_request.body.count.out + a_request.body.item (1).out + a_request.body.item (a_request.body.count).out + "]")
+			end
+		end
 
 	hello (a_request: SIMPLE_WEB_SERVER_REQUEST; a_response: SIMPLE_WEB_SERVER_RESPONSE)
 		do
